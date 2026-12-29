@@ -6,11 +6,16 @@ from googleapiclient.http import MediaFileUpload
 VIDEO_FILE = "promo_video.mp4"
 
 def upload_to_youtube():
-    product_name = os.environ.get("PRODUCT_NAME", "M10 Wireless Earbuds").strip()
-    product_price = os.environ.get("PRODUCT_PRICE", "Rs. 1340").strip()
-    yt_title = os.environ.get("YT_TITLE", f"{product_name} Only {product_price} #Shorts").strip()
-    if "#Shorts" not in yt_title and "#shorts" not in yt_title:
-        yt_title = f"{yt_title} #Shorts"
+    if os.path.exists("meta.txt"):
+        with open("meta.txt", "r", encoding="utf-8") as f:
+            lines = f.read().splitlines()
+            product_name = lines[0] if len(lines) > 0 else "Trending Product"
+            product_price = lines[1] if len(lines) > 1 else "Special Offer"
+    else:
+        product_name = "Trending Product"
+        product_price = "Special Offer"
+
+    yt_title = f"{product_name} Only {product_price} 🔥 #Shorts"
 
     creds = Credentials(
         token=None,
@@ -29,7 +34,7 @@ def upload_to_youtube():
             "description": (
                 f"{product_name} - Only {product_price}!\n"
                 "Order now with Cash on Delivery across Pakistan!\n\n"
-                "#Pakistan #OnlineShopping #CashOnDelivery #Shorts #Gadgets #ViralProducts"
+                "#Pakistan #OnlineShopping #CashOnDelivery #Shorts #ViralProducts #DarazFinds"
             ),
             "tags": [product_name, "Online Shopping Pakistan", "Shorts", "COD Pakistan"],
             "categoryId": "22"
@@ -47,7 +52,7 @@ def upload_to_youtube():
     while response is None:
         status, response = request.next_chunk()
 
-    print(f"Video Uploaded! Video ID: {response['id']}")
+    print(f"Video Uploaded! Title: {yt_title} | Video ID: {response['id']}")
 
 if __name__ == "__main__":
     upload_to_youtube()
