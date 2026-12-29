@@ -1,6 +1,7 @@
 import asyncio
 import glob
 import os
+import re
 import edge_tts
 from moviepy.editor import (
     AudioFileClip,
@@ -12,18 +13,51 @@ from moviepy.editor import (
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-# GitHub Workflow boxes se details uthayega
-PRODUCT_NAME = os.environ.get("PRODUCT_NAME", "M10 Wireless Earbuds").strip()
-PRODUCT_PRICE = os.environ.get("PRODUCT_PRICE", "RS. 1340").strip()
-PRODUCT_OFFER = os.environ.get(
-    "PRODUCT_OFFER",
-    "Sirf 1340 rupay mein, digital LED battery display aur powerful charging case ke sath"
-).strip()
+def extract_details_from_filename(image_files):
+    # Jis photo ke naam mein '-' ya 'RS' ho usay main photo samjhein
+    chosen_file = image_files[0]
+    for f in image_files:
+        if "-" in f or "rs" in f.lower():
+            chosen_file = f
+            break
+
+    base_name = os.path.splitext(os.path.basename(chosen_file))[0]
+    # Price dhoondein (jaise RS 1340, Rs. 2200, 1500)
+    price_match = re.search(r'(?:rs\.?\s*)?(\d{3,6})', base_name, re.IGNORECASE)
+    if price_match:
+        price_num = price_match.group(1)
+        product_price = f"RS. {price_num}"
+        # Naam se price wala hissa hata dein
+        clean_name = re.sub(r'[-_]?\s*(?:rs\.?\s*)?\d{3,6}.*$', '', base_name, flags=re.IGNORECASE).strip()
+    else:
+        product_price = "SPECIAL OFFER"
+        clean_name = base_name.replace("-", " ").replace("_", " ").strip()
+
+    if not clean_name or clean_name.isdigit():
+        clean_name = "Premium Quality Product"
+
+    return clean_name, product_price
+
+# Photos dhoondein
+image_files = sorted(
+    glob.glob("*.webp") + glob.glob("*.jpg") + glob.glob("*.jpeg") + glob.glob("*.png")
+)
+image_files = [f for f in image_files if not f.startswith("banner_") and not f.startswith("clean_")]
+
+if not image_files:
+    raise FileNotFoundError("Repository mein koi product photo nahi mili!")
+
+PRODUCT_NAME, PRODUCT_PRICE = extract_details_from_filename(image_files)
+
+# Agli file (upload_youtube.py) ke liye details save karein
+with open("meta.txt", "w", encoding="utf-8") as f:
+    f.write(f"{PRODUCT_NAME}\n{PRODUCT_PRICE}")
+
+price_speech = f"Sirf {PRODUCT_PRICE.replace('RS. ', '')} rupay mein" if "RS." in PRODUCT_PRICE else "Behtareen discount offer ke sath"
 
 SCRIPT_TEXT = (
     f"Dosto! Aaj hum aap ke liye laye hain {PRODUCT_NAME}. "
-    f"{PRODUCT_OFFER}. "
-    "Is ki zabardast quality aur design aap ko zaroor pasand aayega. "
+    f"{price_speech}, zabardast quality aur shandar design ke sath. "
     "Stock mehdood hai, poore Pakistan mein Cash on Delivery ke sath abhi order karne ke liye "
     "link par click karein!"
 )
@@ -44,7 +78,7 @@ def create_banner_image(text, width, height, bg_color, text_color, output_path):
     except Exception:
         font = ImageFont.load_default()
 
-    display_text = text[:38] + ("..." if len(text) > 38 else "")
+    display_text = text[:36] + ("..." if len(text) > 36 else "")
     bbox = draw.textbbox((0, 0), display_text, font=font)
     text_w = bbox[2] - bbox[0]
     text_h = bbox[3] - bbox[1]
@@ -81,16 +115,8 @@ def create_video():
     else:
         final_audio = voice_audio
 
-    image_files = sorted(
-        glob.glob("*.webp") + glob.glob("*.jpg") + glob.glob("*.jpeg") + glob.glob("*.png")
-    )
-    image_files = [f for f in image_files if not f.startswith("banner_") and not f.startswith("clean_")]
-
-    if not image_files:
-        raise FileNotFoundError("Repository mein koi product photo nahi mili!")
-
     create_banner_image(PRODUCT_NAME.upper(), 980, 120, (20, 20, 20, 240), (255, 255, 255, 255), "banner_top.png")
-    create_banner_image(f"ONLY {PRODUCT_PRICE.upper()} • ORDER NOW", 980, 110, (220, 38, 38, 245), (255, 255, 255, 255), "banner_bottom.png")
+    create_banner_image(f"ONLY {PRODUCT_PRICE} • ORDER NOW", 980, 110, (220, 38, 38, 245), (255, 255, 255, 255), "banner_bottom.png")
 
     top_banner = ImageClip("banner_top.png").set_position(("center", 160)).set_duration(total_duration)
     bottom_banner = ImageClip("banner_bottom.png").set_position(("center", 1620)).set_duration(total_duration)
