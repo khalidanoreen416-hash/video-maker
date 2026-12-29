@@ -1,0 +1,62 @@
+name: Universal Product Video Maker
+
+on:
+  workflow_dispatch:
+    inputs:
+      product_name:
+        description: 'Product ka naam'
+        required: true
+        default: 'M10 Wireless Earbuds'
+      product_price:
+        description: 'Banner ke liye Price (maslan: RS. 1340)'
+        required: true
+        default: 'RS. 1340'
+      product_offer:
+        description: 'Voiceover ke liye detail aur offer'
+        required: true
+        default: 'Sirf 1340 rupay mein, digital LED battery display aur powerful charging case ke sath'
+      youtube_title:
+        description: 'YouTube Shorts ka Title'
+        required: true
+        default: 'M10 Wireless Earbuds Only Rs. 1340 🔥 #Shorts'
+
+jobs:
+  build-and-post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install FFmpeg and Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+
+      - name: Generate Marketing Video
+        env:
+          PRODUCT_NAME: ${{ github.event.inputs.product_name }}
+          PRODUCT_PRICE: ${{ github.event.inputs.product_price }}
+          PRODUCT_OFFER: ${{ github.event.inputs.product_offer }}
+        run: python make_video.py
+
+      - name: Upload to YouTube Shorts
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          PRODUCT_NAME: ${{ github.event.inputs.product_name }}
+          PRODUCT_PRICE: ${{ github.event.inputs.product_price }}
+          YT_TITLE: ${{ github.event.inputs.youtube_title }}
+        run: python upload_youtube.py
+
+      - name: Save Video for Instagram & TikTok
+        uses: actions/upload-artifact@v4
+        with:
+          name: Promo-Video-Download
+          path: promo_video.mp4
