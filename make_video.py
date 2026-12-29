@@ -12,9 +12,13 @@ from moviepy.editor import (
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-# GitHub Workflow boxes se product details uthayein
-PRODUCT_NAME = os.environ.get("PRODUCT_NAME", "Trending Product").strip()
-PRODUCT_OFFER = os.environ.get("PRODUCT_OFFER", "Cash on Delivery Available").strip()
+# GitHub Workflow boxes se details uthayega
+PRODUCT_NAME = os.environ.get("PRODUCT_NAME", "M10 Wireless Earbuds").strip()
+PRODUCT_PRICE = os.environ.get("PRODUCT_PRICE", "RS. 1340").strip()
+PRODUCT_OFFER = os.environ.get(
+    "PRODUCT_OFFER",
+    "Sirf 1340 rupay mein, digital LED battery display aur powerful charging case ke sath"
+).strip()
 
 SCRIPT_TEXT = (
     f"Dosto! Aaj hum aap ke liye laye hain {PRODUCT_NAME}. "
@@ -28,21 +32,18 @@ VOICE = "ur-PK-AsadNeural"
 AUDIO_FILE = "voiceover.mp3"
 OUTPUT_VIDEO = "promo_video.mp4"
 
-
 async def generate_voice():
     communicate = edge_tts.Communicate(SCRIPT_TEXT, VOICE, rate="+5%")
     await communicate.save(AUDIO_FILE)
-
 
 def create_banner_image(text, width, height, bg_color, text_color, output_path):
     img = Image.new("RGBA", (width, height), bg_color)
     draw = ImageDraw.Draw(img)
     try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 46)
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 44)
     except Exception:
         font = ImageFont.load_default()
 
-    # Text ko center mein fit karein
     display_text = text[:38] + ("..." if len(text) > 38 else "")
     bbox = draw.textbbox((0, 0), display_text, font=font)
     text_w = bbox[2] - bbox[0]
@@ -51,7 +52,6 @@ def create_banner_image(text, width, height, bg_color, text_color, output_path):
     y = (height - text_h) // 2
     draw.text((x, y), display_text, font=font, fill=text_color)
     img.save(output_path, "PNG")
-
 
 def zoom_effect(clip, zoom_ratio=0.03):
     def effect(get_frame, t):
@@ -66,13 +66,11 @@ def zoom_effect(clip, zoom_ratio=0.03):
 
     return clip.fl(effect)
 
-
 def create_video():
     asyncio.run(generate_voice())
     voice_audio = AudioFileClip(AUDIO_FILE)
     total_duration = voice_audio.duration + 0.5
 
-    # Agar repo mein background.mp3 upload ki ho toh halki awaz mein mix karein
     if os.path.exists("background.mp3"):
         bg_music = AudioFileClip("background.mp3").volumex(0.12)
         if bg_music.duration < total_duration:
@@ -86,15 +84,13 @@ def create_video():
     image_files = sorted(
         glob.glob("*.webp") + glob.glob("*.jpg") + glob.glob("*.jpeg") + glob.glob("*.png")
     )
-    # Banner images ko product photos mein shamil hone se rokein
     image_files = [f for f in image_files if not f.startswith("banner_") and not f.startswith("clean_")]
 
     if not image_files:
         raise FileNotFoundError("Repository mein koi product photo nahi mili!")
 
-    # Upar aur neeche ke stylish text banners banayein
     create_banner_image(PRODUCT_NAME.upper(), 980, 120, (20, 20, 20, 240), (255, 255, 255, 255), "banner_top.png")
-    create_banner_image("ORDER NOW • CASH ON DELIVERY", 980, 110, (220, 38, 38, 245), (255, 255, 255, 255), "banner_bottom.png")
+    create_banner_image(f"ONLY {PRODUCT_PRICE.upper()} • ORDER NOW", 980, 110, (220, 38, 38, 245), (255, 255, 255, 255), "banner_bottom.png")
 
     top_banner = ImageClip("banner_top.png").set_position(("center", 160)).set_duration(total_duration)
     bottom_banner = ImageClip("banner_bottom.png").set_position(("center", 1620)).set_duration(total_duration)
@@ -125,7 +121,6 @@ def create_video():
         audio_codec="aac",
         preset="ultrafast"
     )
-
 
 if __name__ == "__main__":
     create_video()
